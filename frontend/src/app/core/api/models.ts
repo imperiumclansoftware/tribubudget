@@ -197,10 +197,14 @@ export interface Dashboard {
   }[];
   activeAllowances: number;
   pendingRequests: number;
-  /** What should be left at the end of the current month (null for another month); expenses positive */
+  /** What the household's checking accounts should have left at the end of the current month (null for another month); expenses positive */
   forecast: {
     /** Already received, plus the recurring income still to come */
     income: number;
+    /** Transfers from the other accounts (savings, cash, teenagers) to a checking account */
+    transfersIn: number;
+    /** Transfers the other way, except those counted in a budget category */
+    transfersOut: number;
     /** Recurring expenses outside the budgeted categories */
     recurring: number;
     /** Budgeted categories: their budget, or what was spent when more */

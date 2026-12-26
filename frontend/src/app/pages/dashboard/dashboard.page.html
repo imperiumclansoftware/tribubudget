@@ -70,6 +70,18 @@
                 <dt>Revenus reçus et à venir</dt>
                 <dd class="amount amount-in">{{ f.income | euros: true }}</dd>
               </div>
+              @if (f.transfersIn) {
+                <div>
+                  <dt>Virements reçus</dt>
+                  <dd class="amount amount-in">{{ f.transfersIn | euros: true }}</dd>
+                </div>
+              }
+              @if (f.transfersOut) {
+                <div>
+                  <dt>Virements émis</dt>
+                  <dd class="amount">{{ -f.transfersOut | euros: true }}</dd>
+                </div>
+              }
               <div>
                 <dt>Budgets (ou dépensé, si plus)</dt>
                 <dd class="amount">{{ -f.budgets | euros: true }}</dd>
@@ -94,7 +106,8 @@
               </div>
             </dl>
             <p class="muted more">
-              Les dépenses récurrentes d’une catégorie budgétée comptent dans son budget.
+              Comptes courants du foyer seulement. Les dépenses récurrentes d’une catégorie budgétée
+              comptent dans son budget.
             </p>
           </section>
         }

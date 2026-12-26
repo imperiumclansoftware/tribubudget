@@ -121,18 +121,6 @@ parameters:
 			path: src/Entity/Vehicle.php
 
 		-
-			message: '#^Offset ''category'' might not exist on array\{category\?\: App\\Entity\\Category\|null, spent\: int, recurring\?\: int\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 1
-			path: src/Money/MonthForecast.php
-
-		-
-			message: '#^Offset ''recurring'' might not exist on array\{category\?\: App\\Entity\\Category\|null, spent\: int, recurring\?\: int\}\.$#'
-			identifier: offsetAccess.notFound
-			count: 4
-			path: src/Money/MonthForecast.php
-
-		-
 			message: '#^Cannot cast mixed to int\.$#'
 			identifier: cast.int
 			count: 1

@@ -40,10 +40,13 @@ font leurs demandes aux parents.
 - **Parents**
   - *Tableau de bord* : solde de tous les comptes, revenus et dépenses du mois, dépenses par catégorie face
     aux budgets (dépassements signalés), revenus et dépenses des 6 derniers mois, tirelires des enfants.
-    **Reste prévu fin du mois** (mois en cours, `App\Money\MonthForecast`) : revenus déjà reçus et
-    revenus récurrents à venir, moins, pour chaque catégorie budgétée, son budget ou ce qui y est dépensé
-    s’il est dépassé (ses récurrentes comprises, jamais comptées deux fois), les récurrentes hors budgets,
-    l’argent de poche restant à verser (enfants et ados) et les autres dépenses déjà faites.
+    **Reste prévu fin du mois** (mois en cours, `App\Money\MonthForecast`), pour les seuls **comptes courants
+    du foyer** : revenus déjà reçus, revenus récurrents à venir et virements reçus d’un autre compte (épargne,
+    espèces, ado), moins les virements émis vers ces comptes et, pour chaque catégorie budgétée, son budget ou
+    ce qui y est dépensé s’il est dépassé (ses récurrentes comprises, jamais comptées deux fois), les
+    récurrentes hors budgets, l’argent de poche restant à verser (enfants et ados) et les autres dépenses déjà
+    faites. Ce qui est payé depuis un autre compte n’y entre pas, mais entame le budget de sa catégorie. Un
+    virement entre deux comptes courants ne change rien.
   - *Opérations* : revenus et dépenses par mois, filtrables par compte et par catégorie. **Pointage** : la case
     devant chaque opération la coche une fois retrouvée sur le relevé de la banque (`Operation::reconciled`,
     aussi chaque opération d’un virement). Le *solde pointé* d’un compte (solde de départ + opérations cochées)
@@ -51,7 +54,8 @@ font leurs demandes aux parents.
   - *Virements* (bouton *Virement* des opérations, ou depuis *Comptes*) : de l’argent déplacé d’un compte de la
     famille à un autre, enregistré comme deux opérations liées (sortie et entrée, le même jour). Ce n’est ni
     un revenu ni une dépense : les virements n’entrent ni dans les totaux du mois, ni dans les budgets, ni
-    dans l’historique. Ils se modifient et se suppriment en entier, jamais une seule de leurs opérations.
+    dans l’historique ; seul le reste prévu des comptes courants en tient compte. Ils se modifient et se
+    suppriment en entier, jamais une seule de leurs opérations.
     Un virement vers un compte d’épargne alimente ses projets. Depuis un compte du foyer, un virement peut
     **compter dans un budget** (*Compter dans le budget* : une catégorie de dépenses, « Économies » par
     exemple) : l’opération de sortie porte cette catégorie et compte dans son budget, ses dépenses par

@@ -1,5 +1,11 @@
 # Journal des versions
 
+## Non publié
+
+- **Reste prévu fin du mois** : il ne porte plus que sur les comptes courants du foyer et tient compte des
+  virements reçus d’un autre compte (épargne, espèces, ado) ou émis vers lui. Ce qui est payé depuis un
+  autre compte n’y entre plus, mais entame toujours le budget de sa catégorie.
+
 ## 0.7.1 — 2026-11-11
 
 **Un résumé des opérations juste.**
