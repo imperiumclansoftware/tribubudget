@@ -67,8 +67,7 @@
               <app-icon name="inbox" />
               <span>
                 {{ auth.isChild() ? 'Avance à rembourser' : 'Avance en cours' }} :
-                <strong>{{ p.advanceOwed | euros }}</strong
-                >, repris sur les prochains versements.
+                <strong>{{ p.advanceOwed | euros }}</strong>, repris sur les prochains versements.
               </span>
             </p>
           }

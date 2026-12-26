@@ -63,7 +63,7 @@ no e-mail reset, UUID v7 migration still to do).
 
 ### One image, everything inside
 
-Since 0.4.0 the image is `php:8.4-fpm-alpine` with Alpine's nginx (FrankenPHP was dropped: its embedded Go
+Since 0.4.0 the image is `php:8.4-fpm-alpine3.24` (pinned: Alpine 3.25 dropped PostgreSQL 16) with Alpine's nginx (FrankenPHP was dropped: its embedded Go
 libraries carried unfixable CVEs). nginx (`docker/nginx.conf`) serves the Angular build from `/app/public`,
 falls back to `index.html` for app routes, and sends `/api/` to PHP-FPM on `127.0.0.1:9000` with
 `public/index.php`; any `.php` URL or dotfile returns 404. The frontend therefore calls the API with

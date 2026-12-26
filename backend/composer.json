@@ -11,7 +11,7 @@
         "doctrine/doctrine-migrations-bundle": "^4.0",
         "doctrine/orm": "^3.7",
         "nelmio/cors-bundle": "^2.6",
-        "nelmio/security-bundle": "*",
+        "nelmio/security-bundle": ">=3.9.1",
         "phpdocumentor/reflection-docblock": "^6.0",
         "symfony/clock": "8.1.*",
         "symfony/console": "8.1.*",

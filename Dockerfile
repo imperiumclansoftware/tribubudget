@@ -7,6 +7,9 @@
 
 ARG PHP_VERSION=8.4
 ARG NODE_VERSION=24
+# Pinned: Alpine 3.25 no longer packages PostgreSQL 16, whose data every installation holds in
+# /data/postgres. A newer Alpine first needs a migration of these data to a newer PostgreSQL.
+ARG ALPINE_VERSION=3.24
 
 # ---- Angular application ----
 FROM node:${NODE_VERSION}-bookworm-slim AS frontend
@@ -19,7 +22,7 @@ RUN npx ng build --configuration production --output-path dist
 # ---- PHP application ----
 # nginx and PHP-FPM from Alpine and the official PHP image: no Go binary, whose embedded libraries
 # the scanners report without an Alpine fix (FrankenPHP until 0.3.1)
-FROM php:${PHP_VERSION}-fpm-alpine AS app
+FROM php:${PHP_VERSION}-fpm-alpine${ALPINE_VERSION} AS app
 
 # Version answered by /api/health: docker build --build-arg APP_VERSION=0.1.0 …
 ARG APP_VERSION=dev
