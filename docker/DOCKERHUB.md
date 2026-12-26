@@ -5,8 +5,8 @@
 TribuBudget réunit parents, ados et enfants autour du budget du foyer, dans un espace privé, auto-hébergé, en
 français :
 
-- **Trois profils** : les parents voient et gèrent tout ; les ados tiennent leurs propres comptes, sous
-  l’œil des parents, et demandent le remboursement de leurs dépenses ; les enfants voient leur tirelire,
+- **Trois profils** : les parents voient et gèrent tout ; les ados tiennent leurs propres comptes, budgets et
+  projets, sous l’œil des parents, et demandent le remboursement de leurs dépenses ; les enfants voient leur tirelire,
   notent leurs dépenses et demandent une avance ou un achat
 - **Comptes et opérations** par catégorie, **virements** entre comptes, **pointage** sur le relevé
 - **Opérations récurrentes** (loyer, abonnements, salaire) enregistrées seules à leur date
@@ -29,6 +29,7 @@ base sont créés au premier lancement.
 | Tag | Contenu |
 |---|---|
 | `latest` | Dernière version publiée |
+| `0.8.0` | Ados : catégories, budgets, projets et opérations récurrentes sur leurs comptes ; reste prévu des comptes courants, virements compris ; correctifs de sécurité de Symfony |
 | `0.7.1` | Le résumé des opérations ne compte plus les virements en revenus et en dépenses |
 | `0.7.0` | Un virement depuis un compte du foyer peut compter dans un budget (« Économies »…) |
 | `0.6.1` | SQLite 3.54.1 : trois failles de gravité haute corrigées (CVE-2026-119373, -119374, -119379) |

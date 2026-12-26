@@ -1,6 +1,6 @@
 # Journal des versions
 
-## Non publié
+## 0.8.0 — 2026-12-26
 
 **Des budgets et des projets pour les ados.**
 
@@ -15,10 +15,15 @@
 - L’argent de poche versé à un ado est classé tout seul ; une dépense remboursée ne pèse plus sur son budget.
 - Un compte qui change de titulaire garde le classement de ses opérations quand une catégorie du même nom
   existe chez le nouveau titulaire.
-
 - **Reste prévu fin du mois** : il ne porte plus que sur les comptes courants du foyer et tient compte des
   virements reçus d’un autre compte (épargne, espèces, ado) ou émis vers lui. Ce qui est payé depuis un
   autre compte n’y entre plus, mais entame toujours le budget de sa catégorie.
+- **Correctifs de sécurité** : Symfony 8.1.15 et NelmioSecurityBundle 3.9.1 corrigent plusieurs failles publiées
+  en décembre 2026, dont certaines de gravité haute.
+
+Mise à jour depuis 0.7.1 : rien à faire, la base est mise à jour au démarrage du conteneur. Les ados déjà
+inscrits reçoivent leurs catégories de départ. Le reste prévu peut changer, puisqu’il ne porte plus que sur les
+comptes courants.
 
 ## 0.7.1 — 2026-11-11
 
