@@ -39,3 +39,9 @@ export const teenGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   return auth.isTeen() || inject(Router).createUrlTree([auth.home()]);
 };
+
+/** Pages of the parents (the household's) and of the teenagers (their own accounts'). */
+export const accountHolderGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isParent() || auth.isTeen() || inject(Router).createUrlTree([auth.home()]);
+};

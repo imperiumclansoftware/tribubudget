@@ -2,6 +2,20 @@
 
 ## Non publié
 
+**Des budgets et des projets pour les ados.**
+
+- **Budgets d’un ado** : chaque ado a ses propres catégories (*Sorties*, *Repas et snacks*, *Argent de poche*…),
+  à part de celles du foyer, et leur fixe un plafond mensuel dans *Mes budgets*. Seuls ses comptes y comptent.
+- **Projets d’un ado** : dans *Mes projets*, son épargne finance ses projets par ordre de priorité, comme ceux
+  du foyer. Son compte d’épargne peut avoir un plancher (*Comptes*).
+- **Suivi de ses opérations** : catégorie sur chaque opération, filtre par catégorie, total des revenus et des
+  dépenses, opérations récurrentes (forfait, abonnements) et virements comptés dans un de ses budgets.
+- **Les parents** retrouvent ces pages dans *Famille*, *Voir les comptes*, et peuvent tout y modifier. L’ado ne
+  modifie pas les opérations récurrentes créées par ses parents.
+- L’argent de poche versé à un ado est classé tout seul ; une dépense remboursée ne pèse plus sur son budget.
+- Un compte qui change de titulaire garde le classement de ses opérations quand une catégorie du même nom
+  existe chez le nouveau titulaire.
+
 - **Reste prévu fin du mois** : il ne porte plus que sur les comptes courants du foyer et tient compte des
   virements reçus d’un autre compte (épargne, espèces, ado) ou émis vers lui. Ce qui est payé depuis un
   autre compte n’y entre plus, mais entame toujours le budget de sa catégorie.

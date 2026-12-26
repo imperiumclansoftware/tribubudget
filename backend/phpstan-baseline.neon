@@ -67,30 +67,6 @@ parameters:
 			path: src/Api/VehicleCatalog.php
 
 		-
-			message: '#^Parameter \#1 \$account of class App\\Entity\\Operation constructor expects App\\Entity\\Account, App\\Entity\\Account\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Controller/OperationController.php
-
-		-
-			message: '#^Parameter \#1 \$account of method App\\Entity\\Operation\:\:edit\(\) expects App\\Entity\\Account, App\\Entity\\Account\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Controller/OperationController.php
-
-		-
-			message: '#^Parameter \#1 \$account of class App\\Entity\\RecurringOperation constructor expects App\\Entity\\Account, App\\Entity\\Account\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Controller/RecurringOperationController.php
-
-		-
-			message: '#^Parameter \#1 \$account of method App\\Entity\\RecurringOperation\:\:edit\(\) expects App\\Entity\\Account, App\\Entity\\Account\|null given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Controller/RecurringOperationController.php
-
-		-
 			message: '#^Parameter \#1 \$keys of function array_combine expects array\<int\|string\>, list\<int\|null\> given\.$#'
 			identifier: argument.type
 			count: 1

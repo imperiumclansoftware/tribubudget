@@ -11,8 +11,8 @@ use Doctrine\ORM\Mapping as ORM;
 /**
  * Money moved from one account of the family to another: recorded as two operations, out of the
  * first account and into the second, which are neither an income nor an expense of the household.
- * With a category (savings put aside every month…), the operation out of the household account
- * counts in that category's budget.
+ * With a category (savings put aside every month…), the operation out of the first account counts
+ * in the budget of that category, which belongs to the holder of that account.
  */
 #[ORM\Entity(repositoryClass: TransferRepository::class)]
 class Transfer implements FamilyOwned
@@ -112,6 +112,17 @@ class Transfer implements FamilyOwned
     public function getCategory(): ?Category
     {
         return $this->category;
+    }
+
+    /** Changes the category of the transfer and of its operation out of $from */
+    public function classify(?Category $category): void
+    {
+        $this->category = $category;
+        foreach ($this->operations as $operation) {
+            if ($operation->getAmount() < 0) {
+                $operation->classify($category);
+            }
+        }
     }
 
     public function edit(Account $from, Account $to, int $amount, string $label, \DateTimeImmutable $date, ?Category $category = null): void

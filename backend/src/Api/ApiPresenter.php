@@ -162,8 +162,12 @@ final class ApiPresenter
         ];
     }
 
-    /** @return array<string, mixed> */
-    public function recurringOperation(RecurringOperation $recurring): array
+    /**
+     * @param bool $editable whether the viewer may change it
+     *
+     * @return array<string, mixed>
+     */
+    public function recurringOperation(RecurringOperation $recurring, bool $editable): array
     {
         return [
             'id' => $recurring->getId(),
@@ -176,6 +180,7 @@ final class ApiPresenter
             'endsOn' => $recurring->getEndsOn()?->format('Y-m-d'),
             'active' => $recurring->isActive(),
             'finished' => $recurring->isFinished(),
+            'editable' => $editable,
         ];
     }
 

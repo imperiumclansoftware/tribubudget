@@ -4,10 +4,11 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
-import { Account, AccountType, Category, CategoryKind } from '../../core/api/models';
+import { Account, AccountType } from '../../core/api/models';
 import { BudgetApi } from '../../core/budget-api';
 import { ACCOUNT_TYPE_LABELS } from '../../core/labels';
 import { centsToInput, parseEuros } from '../../core/money';
+import { Categories } from '../../shared/categories';
 import { EurosPipe } from '../../shared/euros.pipe';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/modal';
@@ -15,7 +16,7 @@ import { Modal } from '../../shared/modal';
 /** Accounts of the household and of the teenagers, and categories of the operations. */
 @Component({
   selector: 'app-settings-page',
-  imports: [ReactiveFormsModule, RouterLink, Modal, Icon, EurosPipe],
+  imports: [ReactiveFormsModule, RouterLink, Modal, Icon, EurosPipe, Categories],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './settings.page.html',
 })
@@ -45,21 +46,6 @@ export class SettingsPage {
     ];
   });
   protected readonly categories = rxResource({ stream: () => this.api.categories() });
-  protected readonly categoryGroups = computed(() => {
-    const categories = this.categories.value() ?? [];
-    return [
-      {
-        title: 'Catégories de dépenses',
-        kind: 'expense' as const,
-        items: categories.filter((c) => c.kind === 'expense'),
-      },
-      {
-        title: 'Catégories de revenus',
-        kind: 'income' as const,
-        items: categories.filter((c) => c.kind === 'income'),
-      },
-    ];
-  });
   protected readonly accountTypes = ACCOUNT_TYPE_LABELS;
   protected readonly accountTypeOptions = Object.entries(ACCOUNT_TYPE_LABELS) as [
     AccountType,
@@ -82,9 +68,6 @@ export class SettingsPage {
   protected readonly accountType = toSignal(this.accountForm.controls.type.valueChanges, {
     initialValue: this.accountForm.controls.type.value,
   });
-  protected readonly accountOwner = toSignal(this.accountForm.controls.ownerId.valueChanges, {
-    initialValue: this.accountForm.controls.ownerId.value,
-  });
 
   protected openAccount(account: Account | 'new', ownerId = 0): void {
     this.accountForm.reset(
@@ -106,9 +89,8 @@ export class SettingsPage {
   protected async saveAccount(): Promise<void> {
     const value = this.accountForm.getRawValue();
     const initialBalance = parseEuros(value.initialBalance || '0');
-    // The floor only matters to the household's projects
     const minimumBalance =
-      value.type === 'savings' && !value.ownerId && value.minimumBalance.trim()
+      value.type === 'savings' && value.minimumBalance.trim()
         ? parseEuros(value.minimumBalance)
         : null;
     if (this.accountForm.invalid || initialBalance === null) {
@@ -117,7 +99,6 @@ export class SettingsPage {
     }
     if (
       value.type === 'savings' &&
-      !value.ownerId &&
       value.minimumBalance.trim() &&
       (minimumBalance === null || minimumBalance < 0)
     ) {
@@ -146,58 +127,6 @@ export class SettingsPage {
         await firstValueFrom(this.api.deleteAccount(account.id));
         this.editingAccount.set(null);
         this.accounts.reload();
-      });
-    }
-  }
-
-  // Categories
-
-  protected readonly editingCategory = signal<Category | 'new' | null>(null);
-  protected readonly categoryForm = this.fb.group({
-    name: ['', Validators.required],
-    kind: ['expense' as CategoryKind],
-    color: ['#5b8e7d'],
-  });
-
-  protected openCategory(category: Category | 'new', kind: CategoryKind = 'expense'): void {
-    this.categoryForm.reset(
-      category === 'new'
-        ? { name: '', kind, color: '#5b8e7d' }
-        : { name: category.name, kind: category.kind, color: category.color },
-    );
-    this.error.set(null);
-    this.editingCategory.set(category);
-  }
-
-  protected async saveCategory(): Promise<void> {
-    if (this.categoryForm.invalid) {
-      this.error.set('Donnez un nom à la catégorie.');
-      return;
-    }
-    const editing = this.editingCategory();
-    const existing = editing === 'new' || !editing ? null : editing;
-    await this.run(async () => {
-      await firstValueFrom(
-        this.api.saveCategory(existing?.id ?? null, {
-          ...this.categoryForm.getRawValue(),
-          monthlyBudget: existing?.monthlyBudget ?? null,
-        }),
-      );
-      this.editingCategory.set(null);
-      this.categories.reload();
-    });
-  }
-
-  protected async deleteCategory(category: Category): Promise<void> {
-    if (
-      confirm(
-        `Supprimer la catégorie « ${category.name} » ? Ses opérations seront gardées, sans catégorie.`,
-      )
-    ) {
-      await this.run(async () => {
-        await firstValueFrom(this.api.deleteCategory(category.id));
-        this.editingCategory.set(null);
-        this.categories.reload();
       });
     }
   }

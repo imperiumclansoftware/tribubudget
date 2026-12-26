@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-/** Switches between the operations and the recurring operations. */
+/** Switches between the operations and the recurring operations, of the household or of the teenager signed in. */
 @Component({
   selector: 'app-operation-tabs',
   imports: [RouterLink, RouterLinkActive],
@@ -9,16 +9,21 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   template: `
     <nav class="segmented" aria-label="Type d’opérations">
       <a
-        routerLink="/operations"
+        [routerLink]="base()"
         routerLinkActive="active"
         [routerLinkActiveOptions]="{ exact: true }"
         ariaCurrentWhenActive="page"
         >Toutes</a
       >
-      <a routerLink="/operations/recurrentes" routerLinkActive="active" ariaCurrentWhenActive="page"
+      <a
+        [routerLink]="base() + '/recurrentes'"
+        routerLinkActive="active"
+        ariaCurrentWhenActive="page"
         >Récurrentes</a
       >
     </nav>
   `,
 })
-export class OperationTabs {}
+export class OperationTabs {
+  readonly base = input('/operations');
+}

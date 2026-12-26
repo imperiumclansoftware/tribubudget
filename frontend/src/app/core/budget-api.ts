@@ -60,14 +60,25 @@ export interface CategoryPayload {
   kind: CategoryKind;
   color: string;
   monthlyBudget: number | null;
+  /** A new category, by a parent: the teenager it is for; null for the household */
+  ownerId?: number | null;
 }
 
-/** Calls of the API, one method per endpoint. */
 /** Calls whose response body is not used: the observable just completes */
 function noContent(request: Observable<unknown>): Observable<void> {
   return request.pipe(map(() => undefined));
 }
 
+/** Query parameters, without the undefined ones */
+function defined(
+  filters: Record<string, string | number | undefined>,
+): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(filters).filter((entry): entry is [string, string | number] => !!entry[1]),
+  );
+}
+
+/** Calls of the API, one method per endpoint. */
 @Injectable({ providedIn: 'root' })
 export class BudgetApi {
   private readonly http = inject(HttpClient);
@@ -105,8 +116,12 @@ export class BudgetApi {
 
   // Categories and budgets
 
-  categories(): Observable<Category[]> {
-    return this.http.get<Category[]>('api/categories');
+  /**
+   * A teenager's own; for a parent the household's, or with `ownerId` a teenager's. With `month`,
+   * what was spent in each one that month.
+   */
+  categories(filters: { ownerId?: number; month?: string } = {}): Observable<Category[]> {
+    return this.http.get<Category[]>('api/categories', { params: defined(filters) });
   }
 
   saveCategory(id: number | null, payload: CategoryPayload): Observable<Category> {
@@ -126,13 +141,7 @@ export class BudgetApi {
     /** Without an account: the household's, or with `ownerId` a teenager's */
     filters: { accountId?: number; categoryId?: number; ownerId?: number } = {},
   ): Observable<Operation[]> {
-    let params = new HttpParams().set('month', month);
-    for (const [key, value] of Object.entries(filters)) {
-      if (value !== undefined) {
-        params = params.set(key, value);
-      }
-    }
-    return this.http.get<Operation[]>('api/operations', { params });
+    return this.http.get<Operation[]>('api/operations', { params: defined({ month, ...filters }) });
   }
 
   saveOperation(id: number | null, payload: OperationPayload): Observable<Operation> {
@@ -167,8 +176,11 @@ export class BudgetApi {
 
   // Recurring operations
 
-  recurringOperations(): Observable<RecurringOperation[]> {
-    return this.http.get<RecurringOperation[]>('api/recurring-operations');
+  /** A teenager's own; for a parent the household's, or with `ownerId` a teenager's */
+  recurringOperations(ownerId?: number): Observable<RecurringOperation[]> {
+    return this.http.get<RecurringOperation[]>('api/recurring-operations', {
+      params: defined({ ownerId }),
+    });
   }
 
   saveRecurringOperation(
@@ -186,8 +198,9 @@ export class BudgetApi {
 
   // Savings projects
 
-  projects(): Observable<Projects> {
-    return this.http.get<Projects>('api/projects');
+  /** A teenager's own; for a parent the household's, or with `ownerId` a teenager's */
+  projects(ownerId?: number): Observable<Projects> {
+    return this.http.get<Projects>('api/projects', { params: defined({ ownerId }) });
   }
 
   saveProject(

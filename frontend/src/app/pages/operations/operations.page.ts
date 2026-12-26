@@ -259,7 +259,7 @@ export class OperationsPage {
     initialValue: this.transferForm.getRawValue(),
   });
   protected readonly transferFrom = computed(() => this.transferValue().fromAccountId);
-  /** Only money taken out of a household account counts in a budget */
+  /** Only money taken out of a household account counts in one of its budgets */
   protected readonly transferFromHousehold = computed(() =>
     this.accounts().some((a) => a.id === this.transferFrom()),
   );
@@ -284,12 +284,15 @@ export class OperationsPage {
       fromBefore: before,
       fromAfter: before - amount,
       toName: this.accountName(to.id),
-      // Only the household's savings feed the projects
-      toSavings: to.type === 'savings' && !to.owner,
+      toSavings: to.type === 'savings',
     };
   });
-  private editedTransfer: { fromAccountId: number; toAccountId: number; amount: number } | null =
-    null;
+  private editedTransfer: {
+    fromAccountId: number;
+    toAccountId: number;
+    amount: number;
+    categoryId: number | null;
+  } | null = null;
 
   constructor() {
     // Once only: then the parameter leaves the URL, so that reloading the accounts after the
@@ -310,14 +313,20 @@ export class OperationsPage {
       const out = operation.amount < 0;
       const fromAccountId = out ? operation.accountId : operation.transfer.counterpartAccountId;
       const toAccountId = out ? operation.transfer.counterpartAccountId : operation.accountId;
-      this.editedTransfer = { fromAccountId, toAccountId, amount: Math.abs(operation.amount) };
+      this.editedTransfer = {
+        fromAccountId,
+        toAccountId,
+        amount: Math.abs(operation.amount),
+        categoryId: operation.transfer.categoryId,
+      };
       this.transferForm.reset({
         fromAccountId,
         toAccountId,
         amount: centsToInput(Math.abs(operation.amount)),
         date: operation.date,
         label: operation.label,
-        categoryId: operation.transfer.categoryId ?? 0,
+        // Only one that can be chosen here: the other holder's is kept aside
+        categoryId: this.category(operation.transfer.categoryId)?.id ?? 0,
       });
       this.transferEditing.set({ id: operation.transfer.id });
     } else {
@@ -360,7 +369,7 @@ export class OperationsPage {
       this.api.saveTransfer(this.transferEditing()?.id ?? null, {
         ...value,
         amount,
-        categoryId: this.transferFromHousehold() ? value.categoryId || null : null,
+        categoryId: this.transferCategory(value),
       }),
     );
   }
@@ -370,6 +379,15 @@ export class OperationsPage {
     if (id && confirm('Supprimer ce virement ? Les deux comptes retrouvent leur solde d’avant.')) {
       await this.runTransfer(this.api.deleteTransfer(id));
     }
+  }
+
+  /** Out of a teenager's account, the category is theirs: kept as it is, set on their own page */
+  private transferCategory(value: { fromAccountId: number; categoryId: number }): number | null {
+    if (this.transferFromHousehold()) {
+      return value.categoryId || null;
+    }
+    const edited = this.editedTransfer;
+    return edited?.fromAccountId === value.fromAccountId ? edited.categoryId : null;
   }
 
   /** What the transfer being changed already did to an account's balance, to undo in the preview */

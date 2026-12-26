@@ -20,7 +20,7 @@ font leurs demandes aux parents.
 - **Trois profils** (`App\Enum\FamilyRole`) :
   - **Parent** : accès à tout. Mot de passe de 12 caractères au moins, difficile à deviner et absent des
     fuites de données connues (vérifié sur Have I Been Pwned quand le serveur a accès à Internet).
-  - **Ado** : seulement *ses* comptes et *ses* demandes. Mêmes règles de mot de passe que les parents.
+  - **Ado** : seulement *ses* comptes, budgets, projets et demandes. Mêmes règles de mot de passe que les parents.
   - **Enfant** : seulement *sa* tirelire et *ses* demandes. Il se connecte avec un code de 4 à 12 chiffres ;
     un parent le change s’il l’oublie. La connexion est freinée après 5 essais ratés en 15 minutes
     (`login_throttling`), un code court se devinant vite.
@@ -34,6 +34,9 @@ font leurs demandes aux parents.
     son argent de poche ;
   - `OperationVoter` : un ado ne modifie que les opérations et virements qu’il a notés lui-même sur ses
     comptes, jamais ce que les parents y ont mis ;
+  - `CategoryVoter`, `SavingsProjectVoter` : un ado ne gère que ses catégories (et leurs budgets) et les
+    projets de ses comptes ;
+  - `RecurringOperationVoter` : un ado ne modifie que les opérations récurrentes qu’il a créées lui-même ;
   - `MoneyRequestVoter` : les enfants et les ados demandent, les parents répondent, une seule fois.
 
   Les données d’une autre famille n’existent pas pour l’API (404, trait `FamilyScope`).
@@ -95,14 +98,20 @@ font leurs demandes aux parents.
   - *Famille* : ajout, renommage, nouveau code ou mot de passe, suppression d’un membre (pas soi-même).
 - **Comptes d’un ado** (*Mes comptes* pour l’ado, *Famille* puis *Voir les comptes* pour les parents) : à sa
   création, un ado reçoit un *Compte courant* et une *Épargne* à lui (`Account::owner`) ; les parents en
-  ajoutent, renomment ou suppriment dans *Comptes*. Ces comptes restent **en dehors du budget du foyer** :
+  ajoutent, renomment ou suppriment dans *Comptes*. Il y suit ses opérations comme les parents celles du foyer,
+  mais toujours sur ses seuls comptes : **catégories** à lui (`Category::owner`), créées avec son profil,
+  **budgets** mensuels (*Mes budgets*), **projets** financés par son épargne (*Mes projets*), filtre par
+  catégorie, totaux et opérations **récurrentes**. Un virement depuis ses comptes peut compter dans un de ses
+  budgets. Les parents voient et modifient tout cela depuis les onglets de ses comptes ; l’ado ne modifie que
+  les récurrentes qu’il a créées. Ces comptes restent **en dehors du budget du foyer** :
   ni dans le solde, ni dans les revenus et dépenses du mois, ni dans les budgets ou les projets ; le tableau
   de bord les montre à part. L’ado y note ses revenus et dépenses et vire de l’argent entre ses comptes ; les
   parents voient tout, notent aussi des opérations et font des virements depuis ou vers le foyer (neutres
   pour le budget, comme tout virement, aussi depuis *Opérations*). L’argent de poche, une avance ou un
   remboursement arrivent sur son compte courant (`App\Money\TeenMoney`), notés comme dépense du foyer
-  quand un compte du foyer est choisi. Quand un ado quitte la famille, ses comptes vides disparaissent, les
-  autres reviennent au foyer, suffixés de son prénom.
+  quand un compte du foyer est choisi. Quand un ado quitte la famille, ses comptes vides, ses
+  catégories et ses projets en cours disparaissent ; ses autres comptes reviennent au foyer, suffixés de son
+  prénom, leurs opérations reclassées dans les catégories du foyer de même nom (`App\Money\Reclassifier`).
 - **Argent de poche** (`App\Money\AllowancePayer`) : montant chaque semaine ou chaque mois, à partir d’une date.
   Un versement mensuel garde son jour (le 31 tombe le 30 avril, puis le 31 mai). Chaque versement peut être
   pris sur un compte du foyer : il y est noté comme dépense *Argent de poche*.

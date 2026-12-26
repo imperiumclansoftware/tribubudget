@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { Routes } from '@angular/router';
 import {
+  accountHolderGuard,
   authGuard,
   childGuard,
   guestGuard,
@@ -35,7 +36,7 @@ export const routes: Routes = [
         pathMatch: 'full',
         redirectTo: () => inject(AuthService).home().slice(1),
       },
-      // Parents
+      // Parents; the budgets and projects are also a teenager's, on their own accounts
       {
         path: 'tableau-de-bord',
         canActivate: [parentGuard],
@@ -59,13 +60,13 @@ export const routes: Routes = [
       },
       {
         path: 'budgets',
-        canActivate: [parentGuard],
+        canActivate: [accountHolderGuard],
         title: 'Budgets · TribuBudget',
         loadComponent: () => import('./pages/budgets/budgets.page').then((m) => m.BudgetsPage),
       },
       {
         path: 'projets',
-        canActivate: [parentGuard],
+        canActivate: [accountHolderGuard],
         title: 'Projets · TribuBudget',
         loadComponent: () => import('./pages/projects/projects.page').then((m) => m.ProjectsPage),
       },
@@ -95,6 +96,25 @@ export const routes: Routes = [
           import('./pages/teen-accounts/teen-accounts.page').then((m) => m.TeenAccountsPage),
       },
       {
+        path: 'famille/ado/:teenId/recurrentes',
+        canActivate: [parentGuard],
+        title: 'Opérations récurrentes d’un adolescent · TribuBudget',
+        loadComponent: () =>
+          import('./pages/operations/recurring.page').then((m) => m.RecurringPage),
+      },
+      {
+        path: 'famille/ado/:teenId/budgets',
+        canActivate: [parentGuard],
+        title: 'Budgets d’un adolescent · TribuBudget',
+        loadComponent: () => import('./pages/budgets/budgets.page').then((m) => m.BudgetsPage),
+      },
+      {
+        path: 'famille/ado/:teenId/projets',
+        canActivate: [parentGuard],
+        title: 'Projets d’un adolescent · TribuBudget',
+        loadComponent: () => import('./pages/projects/projects.page').then((m) => m.ProjectsPage),
+      },
+      {
         path: 'famille/:childId',
         canActivate: [parentGuard],
         title: 'Tirelire d’un enfant · TribuBudget',
@@ -122,6 +142,13 @@ export const routes: Routes = [
         title: 'Mes comptes · TribuBudget',
         loadComponent: () =>
           import('./pages/teen-accounts/teen-accounts.page').then((m) => m.TeenAccountsPage),
+      },
+      {
+        path: 'mes-comptes/recurrentes',
+        canActivate: [teenGuard],
+        title: 'Mes opérations récurrentes · TribuBudget',
+        loadComponent: () =>
+          import('./pages/operations/recurring.page').then((m) => m.RecurringPage),
       },
       // Everyone
       {

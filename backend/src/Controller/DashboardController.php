@@ -67,7 +67,7 @@ final class DashboardController extends AbstractController
         $balances = $accounts->balances($family);
         $household = $accounts->household($family);
         $spent = $this->operations->spentByCategory($family, $period->start, $period->end());
-        $expenseCategories = array_filter($categories->forFamily($family), static fn (Category $c) => CategoryKind::Expense === $c->getKind());
+        $expenseCategories = array_filter($categories->ownedBy($family), static fn (Category $c) => CategoryKind::Expense === $c->getKind());
         $childBalances = $pocketMoney->balances($family);
 
         $history = [];

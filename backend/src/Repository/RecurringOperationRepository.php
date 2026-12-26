@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Family;
 use App\Entity\RecurringOperation;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -15,7 +16,7 @@ class RecurringOperationRepository extends ServiceEntityRepository
         parent::__construct($registry, RecurringOperation::class);
     }
 
-    /** @return list<RecurringOperation> the next ones first */
+    /** @return list<RecurringOperation> on the household's accounts and the teenagers', the next ones first */
     public function forFamily(Family $family): array
     {
         return $this->createQueryBuilder('r')
@@ -30,15 +31,24 @@ class RecurringOperationRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /** @return list<RecurringOperation> on the household's accounts, or on those of $owner (a teenager), the next ones first */
+    public function ownedBy(Family $family, ?User $owner = null): array
+    {
+        return array_values(array_filter(
+            $this->forFamily($family),
+            static fn (RecurringOperation $r) => $r->getAccount()->getOwner() === $owner,
+        ));
+    }
+
     /**
-     * Active recurring operations whose next date is on or before $until, the soonest first.
+     * The household's active recurring operations whose next date is on or before $until, the soonest first.
      *
      * @return list<RecurringOperation>
      */
     public function upcoming(Family $family, \DateTimeImmutable $until): array
     {
         return array_values(array_filter(
-            $this->forFamily($family),
+            $this->ownedBy($family),
             static fn (RecurringOperation $r) => $r->isActive() && !$r->isFinished() && $r->getNextOn() <= $until,
         ));
     }

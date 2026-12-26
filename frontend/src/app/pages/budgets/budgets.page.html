@@ -1,8 +1,15 @@
 <div class="page">
+  @if (teenId(); as id) {
+    <app-teen-tabs [teenId]="id" />
+  }
   <header class="page-header">
     <div>
-      <h1>Budgets</h1>
-      <p class="subtitle">Un plafond de dépenses par mois et par catégorie</p>
+      <h1>{{ title() }}</h1>
+      <p class="subtitle">
+        Un plafond de dépenses par mois et par catégorie{{
+          auth.isTeen() ? ', sur tes comptes' : teenId() ? ', sur ses comptes' : ''
+        }}
+      </p>
     </div>
     <app-month-picker [(month)]="month" />
     <button type="button" class="btn btn-primary" (click)="openNew()">
@@ -19,7 +26,7 @@
 
   <section class="card" [class.loading]="loading()">
     <div class="card-header">
-      <h2>Mes budgets</h2>
+      <h2>{{ teenId() ? 'Ses budgets' : 'Mes budgets' }}</h2>
       @if (withBudget().length) {
         <span class="muted"
           >{{ totals().spent | euros }} dépensés sur {{ totals().budget | euros }}</span
@@ -92,6 +99,11 @@
       </ul>
     </section>
   }
+
+  <!-- The household's categories are on the accounts page -->
+  @if (teenId() || auth.isTeen()) {
+    <app-categories [categories]="categories()" [ownerId]="ownerId()" (changed)="reload()" />
+  }
 </div>
 
 <app-modal [heading]="heading()" [open]="editing() !== null" (closed)="close()">
@@ -110,7 +122,14 @@
         <div class="form-row new-category">
           <label class="field">
             <span>Nom de la catégorie</span>
-            <input formControlName="name" placeholder="Animaux, Vacances, Cadeaux…" />
+            <input
+              formControlName="name"
+              [placeholder]="
+                teenId() || auth.isTeen()
+                  ? 'Économies, Concerts, Permis…'
+                  : 'Animaux, Vacances, Cadeaux…'
+              "
+            />
           </label>
           <label class="field color">
             <span>Couleur</span>
@@ -121,7 +140,11 @@
     }
     <label class="field">
       <span>Plafond mensuel (€)</span>
-      <input formControlName="amount" inputmode="decimal" placeholder="400" />
+      <input
+        formControlName="amount"
+        inputmode="decimal"
+        [placeholder]="teenId() || auth.isTeen() ? '30' : '400'"
+      />
       <small class="hint">S’applique à chaque mois.</small>
     </label>
     @if (formError(); as message) {

@@ -6,12 +6,15 @@ use App\Enum\CategoryKind;
 use App\Repository\CategoryRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-/** Category of income or expense; an expense category may carry a monthly budget. */
+/**
+ * Category of income or expense; an expense category may carry a monthly budget. It classifies the
+ * operations of the household's accounts or, with an owner, of that teenager's accounts only.
+ */
 #[ORM\Entity(repositoryClass: CategoryRepository::class)]
 class Category implements FamilyOwned
 {
     public const NAME_MAX_LENGTH = 40;
-    /** Category of the allowances and advances paid to the children */
+    /** Category of the allowances: paid by the household, or received by a teenager (their own category) */
     public const POCKET_MONEY = 'pocket_money';
     /** Category of the maintenance of the vehicles, done (see Garage) */
     public const VEHICLE_MAINTENANCE = 'vehicle_maintenance';
@@ -39,6 +42,10 @@ class Category implements FamilyOwned
         /** Set on the categories the application itself relies on (POCKET_MONEY) */
         #[ORM\Column(length: 20, nullable: true)]
         private ?string $code = null,
+        /** The teenager whose accounts it classifies; null for the household's */
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+        private ?User $owner = null,
     ) {
     }
 
@@ -70,6 +77,11 @@ class Category implements FamilyOwned
     public function getCode(): ?string
     {
         return $this->code;
+    }
+
+    public function getOwner(): ?User
+    {
+        return $this->owner;
     }
 
     public function getMonthlyBudget(): ?int

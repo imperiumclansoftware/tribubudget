@@ -5,6 +5,7 @@ namespace App\Money;
 use App\Entity\Account;
 use App\Entity\Family;
 use App\Entity\SavingsProject;
+use App\Entity\User;
 use App\Repository\AccountRepository;
 use App\Repository\SavingsProjectRepository;
 
@@ -22,10 +23,12 @@ final class SavingsAllocator
     }
 
     /**
+     * The household's savings accounts, or those of $owner (a teenager).
+     *
      * @return list<array{account: Account, balance: int, available: int, unallocated: int, projects: list<array{project: SavingsProject, allocated: int, fundable: bool}>}>
      *                                                                                                                                                                       savings accounts, with what each project receives
      */
-    public function allocate(Family $family): array
+    public function allocate(Family $family, ?User $owner = null): array
     {
         $balances = $this->accounts->balances($family);
         $projectsByAccount = [];
@@ -34,7 +37,7 @@ final class SavingsAllocator
         }
 
         $result = [];
-        foreach ($this->accounts->household($family) as $account) {
+        foreach (null === $owner ? $this->accounts->household($family) : $this->accounts->ownedBy($owner) as $account) {
             if (!$account->isSavings()) {
                 continue;
             }

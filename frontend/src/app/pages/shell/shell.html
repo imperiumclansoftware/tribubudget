@@ -27,6 +27,8 @@
       >
         <app-icon name="wallet" />
       </a>
+    }
+    @if (!auth.isChild()) {
       <a
         class="avatar"
         routerLink="/mon-compte"

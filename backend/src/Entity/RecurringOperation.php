@@ -47,6 +47,10 @@ class RecurringOperation implements FamilyOwned
         private ?\DateTimeImmutable $endsOn = null,
         #[ORM\Column]
         private bool $active = true,
+        /** A teenager only changes the ones they created themselves (RecurringOperationVoter) */
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+        private ?User $createdBy = null,
     ) {
         $this->dayOfMonth = (int) $nextOn->format('j');
         $this->createdAt = new \DateTimeImmutable();
@@ -107,6 +111,16 @@ class RecurringOperation implements FamilyOwned
         return $this->createdAt;
     }
 
+    public function getCreatedBy(): ?User
+    {
+        return $this->createdBy;
+    }
+
+    public function classify(?Category $category): void
+    {
+        $this->category = $category;
+    }
+
     public function edit(Account $account, ?Category $category, int $amount, string $label, Frequency $frequency, \DateTimeImmutable $nextOn, ?\DateTimeImmutable $endsOn, bool $active): void
     {
         $this->account = $account;
@@ -131,7 +145,6 @@ class RecurringOperation implements FamilyOwned
         return $this->active && !$this->isFinished() && $this->nextOn <= $today;
     }
 
-    /** Records the operation of the current date and moves on to the next one. */
     /**
      * Dates still to be recorded before $end (excluded), from the next one: none once paused or
      * past its end date.
@@ -148,9 +161,14 @@ class RecurringOperation implements FamilyOwned
         return $dates;
     }
 
+    /**
+     * Records the operation of the current date and moves on to the next one. On a teenager's
+     * account it keeps its author, who may then change it (OperationVoter).
+     */
     public function occur(): Operation
     {
-        $operation = new Operation($this->account, $this->category, $this->amount, $this->label, $this->nextOn, null, $this);
+        $author = $this->account->isHousehold() ? null : $this->createdBy;
+        $operation = new Operation($this->account, $this->category, $this->amount, $this->label, $this->nextOn, $author, $this);
         $this->nextOn = $this->frequency->next($this->nextOn, $this->dayOfMonth);
 
         return $operation;

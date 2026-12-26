@@ -18,6 +18,8 @@ final readonly class CategoryRequest
         /** In cents; null for no budget. Ignored for income. */
         #[Assert\Range(min: 1, max: Amount::MAX, notInRangeMessage: 'Le budget mensuel doit être positif.')]
         public ?int $monthlyBudget = null,
+        /** A new category, by a parent: the teenager it is for; null for the household */
+        public ?int $ownerId = null,
     ) {
     }
 }

@@ -60,18 +60,23 @@ class OperationRepository extends ServiceEntityRepository
 
     /**
      * Net spending of each category over the period (refunds deducted), as a positive amount. The
-     * transfers given a category (savings…) count in it.
+     * transfers given a category (savings…) count in it. On the household's accounts, or on those
+     * of $owner (a teenager).
      *
      * @return array<int, int> category id => spent
      */
-    public function spentByCategory(Family $family, \DateTimeImmutable $from, \DateTimeImmutable $to): array
+    public function spentByCategory(Family $family, \DateTimeImmutable $from, \DateTimeImmutable $to, ?User $owner = null): array
     {
-        $rows = $this->period($family, $from, $to)
+        $qb = $this->period($family, $from, $to)
             ->select('IDENTITY(o.category) AS category, -SUM(o.amount) AS spent')
-            ->andWhere('o.category IS NOT NULL AND a.owner IS NULL')
-            ->groupBy('o.category')
-            ->getQuery()
-            ->getArrayResult();
+            ->andWhere('o.category IS NOT NULL')
+            ->groupBy('o.category');
+        if (null === $owner) {
+            $qb->andWhere('a.owner IS NULL');
+        } else {
+            $qb->andWhere('a.owner = :owner')->setParameter('owner', $owner);
+        }
+        $rows = $qb->getQuery()->getArrayResult();
 
         return array_map(intval(...), array_column($rows, 'spent', 'category'));
     }

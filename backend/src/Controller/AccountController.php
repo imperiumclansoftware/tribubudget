@@ -9,6 +9,7 @@ use App\Dto\Text;
 use App\Entity\Account;
 use App\Entity\User;
 use App\Enum\AccountType;
+use App\Money\Reclassifier;
 use App\Repository\AccountRepository;
 use App\Repository\OperationRepository;
 use App\Repository\SavingsProjectRepository;
@@ -69,7 +70,7 @@ final class AccountController extends AbstractController
     }
 
     #[Route('/{id}', name: 'api_accounts_update', requirements: ['id' => Requirement::DIGITS], methods: ['PUT'])]
-    public function update(Account $account, #[CurrentUser] User $me, #[MapRequestPayload] AccountRequest $payload, SavingsProjectRepository $projects): JsonResponse
+    public function update(Account $account, #[CurrentUser] User $me, #[MapRequestPayload] AccountRequest $payload, SavingsProjectRepository $projects, Reclassifier $reclassifier): JsonResponse
     {
         $this->sameFamily($account, $me);
         if ($account->isSavings() && AccountType::Savings !== $payload->type && $projects->countCurrentOf($account) > 0) {
@@ -77,9 +78,12 @@ final class AccountController extends AbstractController
         }
         $owner = $this->lookup->teen($payload->ownerId, $me);
         if ($owner !== $account->getOwner() && $projects->countCurrentOf($account) > 0) {
-            throw new UnprocessableEntityHttpException('Ce compte porte des projets du foyer : il reste au foyer.');
+            throw new UnprocessableEntityHttpException('Ce compte porte des projets : il ne peut pas changer de titulaire.');
         }
-        $account->setOwner($owner);
+        if ($owner !== $account->getOwner()) {
+            $account->setOwner($owner);
+            $reclassifier->follow($account);
+        }
         $account->edit(Text::clean($payload->name), $payload->type, $payload->initialBalance);
         $account->setMinimumBalance($payload->minimumBalance);
         $this->em->flush();

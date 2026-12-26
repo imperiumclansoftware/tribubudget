@@ -1,9 +1,16 @@
 <div class="page">
+  @if (teenId(); as id) {
+    <app-teen-tabs [teenId]="id" />
+  }
   <header class="page-header">
     <div>
-      <h1>Projets</h1>
+      <h1>{{ title() }}</h1>
       <p class="subtitle">
-        L’épargne au-dessus du plancher finance les projets, dans l’ordre de leur priorité
+        {{
+          auth.isTeen()
+            ? 'Ton épargne finance tes projets, dans l’ordre de leur priorité'
+            : 'L’épargne au-dessus du plancher finance les projets, dans l’ordre de leur priorité'
+        }}
       </p>
     </div>
   </header>
@@ -127,7 +134,11 @@
       } @empty {
         <section class="card empty">
           <p>Les projets se rattachent à un compte d’épargne.</p>
-          <p><a routerLink="/comptes">Créer un compte d’épargne</a></p>
+          @if (auth.isTeen()) {
+            <p>Demande à tes parents de t’en ouvrir un.</p>
+          } @else {
+            <p><a routerLink="/comptes">Créer un compte d’épargne</a></p>
+          }
         </section>
       }
     </div>
@@ -160,7 +171,12 @@
   <form class="form" [formGroup]="form" (ngSubmit)="save()">
     <label class="field">
       <span>Projet</span>
-      <input formControlName="name" placeholder="Vacances d’été, vélo de Léa…" />
+      <input
+        formControlName="name"
+        [placeholder]="
+          teenId() || auth.isTeen() ? 'Skate, console, permis…' : 'Vacances d’été, vélo de Léa…'
+        "
+      />
     </label>
     <div class="form-row">
       <label class="field">
@@ -177,7 +193,9 @@
       </label>
     </div>
     @if (!editing()?.project) {
-      <small class="hint muted">Il passe en dernier : montez sa priorité ensuite si besoin.</small>
+      <small class="hint muted"
+        >Il passe en dernier : sa priorité se change ensuite avec les flèches.</small
+      >
     }
     @if (error(); as message) {
       <p class="error" role="alert">{{ message }}</p>

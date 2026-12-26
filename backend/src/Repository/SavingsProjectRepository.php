@@ -5,6 +5,7 @@ namespace App\Repository;
 use App\Entity\Account;
 use App\Entity\Family;
 use App\Entity\SavingsProject;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -31,17 +32,22 @@ class SavingsProjectRepository extends ServiceEntityRepository
             ->getResult();
     }
 
-    /** @return list<SavingsProject> projects carried out, the latest first */
-    public function achieved(Family $family, int $limit = 20): array
+    /** @return list<SavingsProject> projects carried out by the household, or by $owner (a teenager), the latest first */
+    public function achieved(Family $family, ?User $owner = null, int $limit = 20): array
     {
-        return $this->createQueryBuilder('p')
+        $qb = $this->createQueryBuilder('p')
             ->join('p.account', 'a')
             ->where('a.family = :family AND p.achievedAt IS NOT NULL')
             ->setParameter('family', $family)
             ->orderBy('p.achievedAt', 'DESC')
-            ->setMaxResults($limit)
-            ->getQuery()
-            ->getResult();
+            ->setMaxResults($limit);
+        if (null === $owner) {
+            $qb->andWhere('a.owner IS NULL');
+        } else {
+            $qb->andWhere('a.owner = :owner')->setParameter('owner', $owner);
+        }
+
+        return $qb->getQuery()->getResult();
     }
 
     /** @return list<SavingsProject> projects of the account still to carry out, by priority */

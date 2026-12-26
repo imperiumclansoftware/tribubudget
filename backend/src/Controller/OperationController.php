@@ -7,6 +7,7 @@ use App\Api\FamilyLookup;
 use App\Dto\OperationRequest;
 use App\Dto\ReconcileRequest;
 use App\Dto\Text;
+use App\Entity\Account;
 use App\Entity\MoneyRequest;
 use App\Entity\Operation;
 use App\Entity\User;
@@ -30,7 +31,8 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Income and expenses: the parents' on every account of the family, a teenager's on their own
- * accounts (see FamilyLookup::account() and OperationVoter).
+ * accounts (see FamilyLookup::account() and OperationVoter). The categories are those of the
+ * holder of the account.
  */
 #[Route('/api/operations', format: 'json')]
 #[IsGranted('ROLE_ACCOUNT_HOLDER', message: 'Seuls les parents et les adolescents ont des comptes.')]
@@ -64,14 +66,16 @@ final class OperationController extends AbstractController
     ): JsonResponse {
         $schedules->catchUp($me->getFamily());
         $period = null === $month ? Month::of($today->date()) : Month::parse($month);
+        $account = $this->lookup->account($accountId, $me);
+        $owner = null === $account ? $this->lookup->owner($ownerId, $me) : $account->getOwner();
 
         $list = $operations->between(
             $me->getFamily(),
             $period->start,
             $period->end(),
-            $this->lookup->account($accountId, $me),
-            $this->lookup->category($categoryId, $me),
-            $me->isTeen() ? $me : $this->lookup->teen($ownerId, $me),
+            $account,
+            $this->lookup->category($categoryId, $me, $owner),
+            $owner,
         );
         $reimbursements = $this->requests->latestForOperations($list);
 
@@ -85,9 +89,11 @@ final class OperationController extends AbstractController
     #[Route('', name: 'api_operations_create', methods: ['POST'])]
     public function create(#[CurrentUser] User $me, #[MapRequestPayload] OperationRequest $payload): JsonResponse
     {
+        /** @var Account $account validated not null */
+        $account = $this->lookup->account($payload->accountId, $me);
         $operation = new Operation(
-            $this->lookup->account($payload->accountId, $me),
-            $this->lookup->category($payload->categoryId, $me),
+            $account,
+            $this->lookup->category($payload->categoryId, $me, $account->getOwner()),
             $payload->signedAmount(),
             Text::clean($payload->label),
             new \DateTimeImmutable($payload->date),
@@ -103,9 +109,11 @@ final class OperationController extends AbstractController
     public function update(Operation $operation, #[CurrentUser] User $me, #[MapRequestPayload] OperationRequest $payload): JsonResponse
     {
         $this->editable($operation, $me);
+        /** @var Account $account validated not null */
+        $account = $this->lookup->account($payload->accountId, $me);
         $operation->edit(
-            $this->lookup->account($payload->accountId, $me),
-            $this->lookup->category($payload->categoryId, $me),
+            $account,
+            $this->lookup->category($payload->categoryId, $me, $account->getOwner()),
             $payload->signedAmount(),
             Text::clean($payload->label),
             new \DateTimeImmutable($payload->date),

@@ -8,8 +8,10 @@ use App\Entity\MoneyRequest;
 use App\Entity\Operation;
 use App\Entity\User;
 use App\Enum\AccountType;
+use App\Enum\CategoryKind;
 use App\Enum\RequestKind;
 use App\Repository\AccountRepository;
+use App\Repository\CategoryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -19,17 +21,42 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final class TeenMoney
 {
+    /** Categories a teenager starts with: name => color */
+    private const EXPENSES = [
+        'Sorties' => '#8f6bb3',
+        'Repas et snacks' => '#e07a5f',
+        'Vêtements' => '#c46ea0',
+        'Jeux et loisirs' => '#3d5a80',
+        'Transports' => '#5b8e7d',
+        'Abonnements' => '#4d7ea8',
+        'Cadeaux' => '#edae49',
+        'Divers' => '#8d8d8d',
+    ];
+    private const INCOME = [
+        'Petits boulots' => '#2a9d8f',
+        'Cadeaux reçus' => '#59a96a',
+    ];
+
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly AccountRepository $accounts,
+        private readonly CategoryRepository $categories,
         private readonly PocketMoney $pocketMoney,
         private readonly Today $today,
     ) {
     }
 
-    /** A new teenager starts with a current account and a savings account, both empty. */
-    public function openAccounts(User $teen): void
+    /** A new teenager starts with a current account and a savings account, both empty, and the usual categories. */
+    public function open(User $teen): void
     {
+        $family = $teen->getFamily();
+        foreach (self::EXPENSES as $name => $color) {
+            $this->em->persist(new Category($family, $name, CategoryKind::Expense, $color, owner: $teen));
+        }
+        $this->em->persist(new Category($family, 'Argent de poche', CategoryKind::Income, '#f4a261', Category::POCKET_MONEY, $teen));
+        foreach (self::INCOME as $name => $color) {
+            $this->em->persist(new Category($family, $name, CategoryKind::Income, $color, owner: $teen));
+        }
         $this->em->persist(new Account($teen->getFamily(), 'Compte courant', AccountType::Checking, owner: $teen));
         $this->em->persist(new Account($teen->getFamily(), 'Épargne', AccountType::Savings, owner: $teen));
     }
@@ -38,7 +65,7 @@ final class TeenMoney
     public function payAllowance(User $teen, int $amount, \DateTimeImmutable $date, ?Account $from): void
     {
         $account = $this->mainAccount($teen);
-        $this->credit($account, $amount, 'Argent de poche', $date);
+        $this->credit($account, $amount, 'Argent de poche', $date, category: $this->categories->pocketMoney($teen->getFamily(), $teen));
         $repaid = $teen->repay($amount);
         if ($repaid > 0) {
             $this->credit($account, -$repaid, 'Remboursement d’avance', $date);
@@ -61,8 +88,10 @@ final class TeenMoney
             $this->pocketMoney->takeFromHousehold($from, $request->getAmount(), 'Avance à '.$teen->getDisplayName(), $today, $parent);
             $teen->owe($request->getAmount());
         } elseif (RequestKind::Reimbursement === $request->getKind()) {
-            $account = $request->getOperation()?->getAccount() ?? $this->mainAccount($teen);
-            $this->credit($account, $request->getAmount(), 'Remboursement : '.$request->getReason(), $today, $parent);
+            $expense = $request->getOperation();
+            $account = $expense?->getAccount() ?? $this->mainAccount($teen);
+            // In the category of the expense, which no longer weighs on the teenager's budget
+            $this->credit($account, $request->getAmount(), 'Remboursement : '.$request->getReason(), $today, $parent, $expense?->getCategory());
             if (null !== $from) {
                 $label = mb_substr('Remboursement à '.$teen->getDisplayName().' : '.$request->getReason(), 0, Operation::LABEL_MAX_LENGTH);
                 $this->em->persist(new Operation($from, $category, -$request->getAmount(), $label, $today, $parent));
@@ -82,8 +111,8 @@ final class TeenMoney
         return $account;
     }
 
-    private function credit(Account $account, int $amount, string $label, \DateTimeImmutable $date, ?User $by = null): void
+    private function credit(Account $account, int $amount, string $label, \DateTimeImmutable $date, ?User $by = null, ?Category $category = null): void
     {
-        $this->em->persist(new Operation($account, null, $amount, mb_substr($label, 0, Operation::LABEL_MAX_LENGTH), $date, $by));
+        $this->em->persist(new Operation($account, $category, $amount, mb_substr($label, 0, Operation::LABEL_MAX_LENGTH), $date, $by));
     }
 }

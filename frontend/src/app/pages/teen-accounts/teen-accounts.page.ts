@@ -9,11 +9,16 @@ import {
   signal,
 } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormsModule,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Observable, firstValueFrom, of } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
-import { AllowanceFrequency, CategoryKind, Operation } from '../../core/api/models';
+import { AllowanceFrequency, Category, CategoryKind, Operation } from '../../core/api/models';
 import { AuthService } from '../../core/auth/auth.service';
 import { BudgetApi } from '../../core/budget-api';
 import { ACCOUNT_TYPE_LABELS, FREQUENCY_LABELS, REQUEST_STATUS_LABELS } from '../../core/labels';
@@ -23,10 +28,13 @@ import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/modal';
 import { MonthPicker } from '../../shared/month-picker';
 import { ReconcileCheck } from '../../shared/reconcile-check';
+import { OperationTabs } from '../operations/operation-tabs';
+import { operationTotals } from '../operations/operation-totals';
+import { TeenTabs } from './teen-tabs';
 
 /**
  * A teenager's accounts, outside the household budget. The teenager sees their own
- * (/mes-comptes): they record their operations, move money between their accounts and ask to be
+ * (/mes-comptes): they record their operations in their own categories, move money between their accounts and ask to be
  * paid back for an expense. A parent oversees any teenager's (/famille/ado/:teenId): they record
  * operations too, transfer money from the household and set the allowance.
  */
@@ -34,6 +42,7 @@ import { ReconcileCheck } from '../../shared/reconcile-check';
   selector: 'app-teen-accounts-page',
   imports: [
     ReactiveFormsModule,
+    FormsModule,
     RouterLink,
     LowerCasePipe,
     MonthPicker,
@@ -41,6 +50,8 @@ import { ReconcileCheck } from '../../shared/reconcile-check';
     Icon,
     EurosPipe,
     ReconcileCheck,
+    OperationTabs,
+    TeenTabs,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './teen-accounts.page.html',
@@ -92,10 +103,20 @@ export class TeenAccountsPage {
 
   protected readonly month = signal(currentMonth());
   protected readonly accountFilter = signal<number | null>(null);
+  protected readonly categoryFilter = signal<number | null>(null);
+  /** The teenager's own categories */
+  protected readonly categories = rxResource({
+    params: () => ({ ownerId: this.id() }),
+    stream: ({ params }) => this.api.categories(params),
+  });
+  private readonly categoriesById = computed(
+    () => new Map((this.categories.value() ?? []).map((c) => [c.id, c])),
+  );
   private readonly operations = rxResource({
     params: () => ({
       month: this.month(),
       accountId: this.accountFilter() ?? undefined,
+      categoryId: this.categoryFilter() ?? undefined,
       ownerId: this.id(),
     }),
     stream: ({ params: { month, ...filters } }) => this.api.operations(month, filters),
@@ -117,6 +138,10 @@ export class TeenAccountsPage {
     }));
   });
 
+  protected readonly totals = computed(() =>
+    operationTotals(this.list() ?? [], this.categoryFilter()),
+  );
+
   protected readonly accountTypes = ACCOUNT_TYPE_LABELS;
   protected readonly frequencies = FREQUENCY_LABELS;
   protected readonly statusLabels = REQUEST_STATUS_LABELS;
@@ -126,6 +151,10 @@ export class TeenAccountsPage {
 
   protected accountName(id: number): string | null {
     return this.accountsById().get(id)?.name ?? null;
+  }
+
+  protected category(id: number | null): Category | undefined {
+    return id === null ? undefined : this.categoriesById().get(id);
   }
 
   /** An expense of the teenager's that the parents have not paid back yet, nor been asked to */
@@ -157,11 +186,16 @@ export class TeenAccountsPage {
     label: ['', Validators.required],
     date: [todayIso(), Validators.required],
     accountId: [0, Validators.min(1)],
+    /** 0 for none */
+    categoryId: [0],
     askReimbursement: [false],
   });
   protected readonly operationType = toSignal(this.operationForm.controls.type.valueChanges, {
     initialValue: this.operationForm.controls.type.value,
   });
+  protected readonly operationCategories = computed(() =>
+    (this.categories.value() ?? []).filter((c) => c.kind === this.operationType()),
+  );
 
   protected openNew(): void {
     this.operationForm.reset({
@@ -170,10 +204,17 @@ export class TeenAccountsPage {
       label: '',
       date: this.month() === currentMonth() ? todayIso() : `${this.month()}-01`,
       accountId: this.accountFilter() ?? this.accounts()[0]?.id ?? 0,
+      categoryId: this.defaultCategory(),
       askReimbursement: false,
     });
     this.error.set(null);
     this.editing.set('new');
+  }
+
+  /** The category filtered on, when it is one of expenses, the type proposed first */
+  private defaultCategory(): number {
+    const category = this.category(this.categoryFilter());
+    return category?.kind === 'expense' ? category.id : 0;
   }
 
   protected openEdit(operation: Operation): void {
@@ -187,6 +228,7 @@ export class TeenAccountsPage {
       label: operation.label,
       date: operation.date,
       accountId: operation.accountId,
+      categoryId: operation.categoryId ?? 0,
       askReimbursement: false,
     });
     this.error.set(null);
@@ -214,7 +256,7 @@ export class TeenAccountsPage {
           label: value.label,
           date: value.date,
           accountId: value.accountId,
-          categoryId: existing?.categoryId ?? null,
+          categoryId: value.categoryId || null,
         }),
       );
       if (!existing && value.type === 'expense' && value.askReimbursement) {
@@ -248,13 +290,22 @@ export class TeenAccountsPage {
     amount: ['', Validators.required],
     date: [todayIso(), Validators.required],
     label: [''],
+    /** One of the teenager's, for money out of their accounts; 0 for none */
+    categoryId: [0],
   });
   private readonly transferValue = toSignal(this.transferForm.valueChanges, {
     initialValue: this.transferForm.getRawValue(),
   });
   protected readonly transferFrom = computed(() => this.transferValue().fromAccountId);
-  /** The budget a transfer counts in, chosen on the operations page: kept when changing it here */
-  private transferCategoryId: number | null = null;
+  /** Money out of the teenager's accounts may count in one of their budgets */
+  protected readonly transferFromTeen = computed(() =>
+    this.accounts().some((a) => a.id === this.transferFrom()),
+  );
+  protected readonly expenseCategories = computed(() =>
+    (this.categories.value() ?? []).filter((c) => c.kind === 'expense'),
+  );
+  /** The household's budget a transfer counts in, chosen on the operations page: kept here */
+  private householdBudget: { fromAccountId: number; categoryId: number | null } | null = null;
 
   protected openTransfer(operation?: Operation): void {
     if (operation?.transfer) {
@@ -265,8 +316,13 @@ export class TeenAccountsPage {
         amount: centsToInput(Math.abs(operation.amount)),
         date: operation.date,
         label: operation.label,
+        // Only one that can be chosen here: the other holder's is kept aside
+        categoryId: this.category(operation.transfer.categoryId)?.id ?? 0,
       });
-      this.transferCategoryId = operation.transfer.categoryId;
+      this.householdBudget = {
+        fromAccountId: out ? operation.accountId : operation.transfer.counterpartAccountId,
+        categoryId: operation.transfer.categoryId,
+      };
       this.transferEditing.set({ id: operation.transfer.id });
     } else {
       // A parent gives from the household to the current account; a teenager saves
@@ -283,8 +339,9 @@ export class TeenAccountsPage {
         amount: '',
         date: this.month() === currentMonth() ? todayIso() : `${this.month()}-01`,
         label: '',
+        categoryId: 0,
       });
-      this.transferCategoryId = null;
+      this.householdBudget = null;
       this.transferEditing.set({ id: null });
     }
     this.error.set(null);
@@ -314,11 +371,19 @@ export class TeenAccountsPage {
         this.api.saveTransfer(this.transferEditing()?.id ?? null, {
           ...value,
           amount,
-          categoryId: this.transferCategoryId,
+          categoryId: this.transferCategory(value),
         }),
       );
       this.transferEditing.set(null);
     });
+  }
+
+  private transferCategory(value: { fromAccountId: number; categoryId: number }): number | null {
+    if (this.transferFromTeen()) {
+      return value.categoryId || null;
+    }
+    const household = this.householdBudget;
+    return household?.fromAccountId === value.fromAccountId ? household.categoryId : null;
   }
 
   protected async removeTransfer(): Promise<void> {

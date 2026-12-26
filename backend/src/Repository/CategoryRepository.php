@@ -4,6 +4,7 @@ namespace App\Repository;
 
 use App\Entity\Category;
 use App\Entity\Family;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -15,20 +16,21 @@ class CategoryRepository extends ServiceEntityRepository
         parent::__construct($registry, Category::class);
     }
 
-    /** @return list<Category> expenses first, then income, by name */
-    public function forFamily(Family $family): array
+    /** @return list<Category> of the household, or of $owner (a teenager): expenses first, then income, by name */
+    public function ownedBy(Family $family, ?User $owner = null): array
     {
-        return $this->findBy(['family' => $family], ['kind' => 'ASC', 'name' => 'ASC']);
+        return $this->findBy(['family' => $family, 'owner' => $owner], ['kind' => 'ASC', 'name' => 'ASC']);
     }
 
-    /** One of the categories the application relies on (Category::POCKET_MONEY…) */
+    /** One of the household categories the application relies on (Category::POCKET_MONEY…) */
     public function withCode(Family $family, string $code): ?Category
     {
-        return $this->findOneBy(['family' => $family, 'code' => $code]);
+        return $this->findOneBy(['family' => $family, 'owner' => null, 'code' => $code]);
     }
 
-    public function pocketMoney(Family $family): ?Category
+    /** Paid by the household or, with $owner, received by that teenager */
+    public function pocketMoney(Family $family, ?User $owner = null): ?Category
     {
-        return $this->findOneBy(['family' => $family, 'code' => Category::POCKET_MONEY]);
+        return $this->findOneBy(['family' => $family, 'owner' => $owner, 'code' => Category::POCKET_MONEY]);
     }
 }

@@ -77,18 +77,15 @@ final class TransferController extends AbstractController
         $this->denyAccessUnlessGranted(OperationVoter::EDIT, $transfer, 'Tu ne peux changer que les virements que tu as faits toi-même.');
     }
 
-    /** A budget is the household's: only money taken out of a household account counts in one. */
+    /** The money taken out of an account counts in a budget of its holder: the household, or the teenager. */
     private function category(TransferRequest $payload, Account $from, User $me): ?Category
     {
-        $category = $this->lookup->category($payload->categoryId, $me);
+        $category = $this->lookup->category($payload->categoryId, $me, $from->getOwner());
         if (null === $category) {
             return null;
         }
         if (CategoryKind::Expense !== $category->getKind()) {
             throw new UnprocessableEntityHttpException('Choisissez une catégorie de dépenses.');
-        }
-        if (!$from->isHousehold()) {
-            throw new UnprocessableEntityHttpException('Seul un virement depuis un compte du foyer compte dans un budget.');
         }
 
         return $category;

@@ -63,7 +63,7 @@ final class MonthForecast
         /** @var array<int|string, int> $elsewhere from the other household accounts */
         $elsewhere = [];
         // A budget counts even when nothing was spent yet
-        foreach ($this->categories->forFamily($family) as $category) {
+        foreach ($this->categories->ownedBy($family) as $category) {
             if (null !== $category->getMonthlyBudget() || Category::POCKET_MONEY === $category->getCode()) {
                 $categories[$category->getId() ?? ''] = $category;
             }
@@ -96,7 +96,7 @@ final class MonthForecast
             }
         }
 
-        foreach ($this->recurring->forFamily($family) as $recurring) {
+        foreach ($this->recurring->ownedBy($family) as $recurring) {
             $amount = $recurring->getAmount() * \count($recurring->datesBefore($end));
             $checking = self::isChecking($recurring->getAccount());
             if (self::isIncome($recurring->getCategory(), $recurring->getAmount())) {

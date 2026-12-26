@@ -1,27 +1,49 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  linkedSignal,
+  signal,
+} from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable, firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { Category } from '../../core/api/models';
+import { AuthService } from '../../core/auth/auth.service';
 import { BudgetApi } from '../../core/budget-api';
 import { centsToInput, currentMonth, parseEuros } from '../../core/money';
 import { BudgetMeter } from '../../shared/budget-meter';
+import { Categories } from '../../shared/categories';
 import { EurosPipe } from '../../shared/euros.pipe';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/modal';
 import { MonthPicker } from '../../shared/month-picker';
+import { TeenTabs } from '../teen-accounts/teen-tabs';
 
 /** In the category list of a new budget: create the category along with its budget */
 const NEW_CATEGORY = -1;
 
 /**
  * A monthly spending limit per expense category, and how the chosen month compares. A budget is
- * created on an existing category or on a new one; deleting a budget keeps its category.
+ * created on an existing category or on a new one; deleting a budget keeps its category. The
+ * household's for a parent, or a teenager's (/famille/ado/:teenId/budgets); their own, on their
+ * accounts only, for a teenager.
  */
 @Component({
   selector: 'app-budgets-page',
-  imports: [ReactiveFormsModule, MonthPicker, BudgetMeter, Modal, Icon, EurosPipe],
+  imports: [
+    ReactiveFormsModule,
+    MonthPicker,
+    BudgetMeter,
+    Modal,
+    Icon,
+    EurosPipe,
+    Categories,
+    TeenTabs,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './budgets.page.html',
   styleUrl: './budgets.page.scss',
@@ -29,26 +51,43 @@ const NEW_CATEGORY = -1;
 export class BudgetsPage {
   private readonly api = inject(BudgetApi);
 
-  protected readonly month = signal(currentMonth());
-  private readonly categories = rxResource({ stream: () => this.api.categories() });
-  private readonly dashboard = rxResource({
-    params: () => this.month(),
-    stream: ({ params }) => this.api.dashboard(params),
+  protected readonly auth = inject(AuthService);
+
+  /** Route parameter on the parents' page of a teenager */
+  readonly teenId = input<string>();
+  /** The teenager the parent is looking at; undefined for the household, or for a teenager */
+  protected readonly ownerId = computed(() => Number(this.teenId()) || undefined);
+  private readonly teen = rxResource({
+    params: () => this.ownerId(),
+    stream: ({ params }) => this.api.teen(params),
   });
-  protected readonly loading = computed(
-    () => this.categories.isLoading() || this.dashboard.isLoading(),
-  );
-  protected readonly loadError = computed(() => {
-    const error = this.categories.error() ?? this.dashboard.error();
-    return error ? apiErrorMessage(error) : null;
+  protected readonly title = computed(() => {
+    if (this.teenId()) {
+      return `Budgets de ${this.teen.value()?.displayName ?? '…'}`;
+    }
+    return this.auth.isTeen() ? 'Mes budgets' : 'Budgets';
   });
 
-  protected readonly rows = computed(() => {
-    const spent = new Map((this.dashboard.value()?.categories ?? []).map((c) => [c.id, c.spent]));
-    return (this.categories.value() ?? [])
-      .filter((c) => c.kind === 'expense')
-      .map((category) => ({ category, spent: spent.get(category.id) ?? 0 }));
+  protected readonly month = signal(currentMonth());
+  private readonly resource = rxResource({
+    params: () => ({ ownerId: this.ownerId(), month: this.month() }),
+    stream: ({ params }) => this.api.categories(params),
   });
+  /** Kept on screen while another month loads */
+  protected readonly categories = linkedSignal<Category[] | undefined, Category[]>({
+    source: () => (this.resource.error() ? undefined : this.resource.value()),
+    computation: (value, previous) => value ?? previous?.value ?? [],
+  });
+  protected readonly loading = this.resource.isLoading;
+  protected readonly loadError = computed(() =>
+    this.resource.error() ? apiErrorMessage(this.resource.error()) : null,
+  );
+
+  protected readonly rows = computed(() =>
+    this.categories()
+      .filter((c) => c.kind === 'expense')
+      .map((category) => ({ category, spent: category.spent ?? 0 })),
+  );
   protected readonly withBudget = computed(() =>
     this.rows().filter((r) => r.category.monthlyBudget !== null),
   );
@@ -118,12 +157,20 @@ export class BudgetsPage {
     const value = this.form.getRawValue();
     const budget = parseEuros(value.amount);
     if (budget === null || budget <= 0) {
-      this.formError.set('Indiquez un plafond positif, par exemple 400.');
+      this.formError.set(
+        this.auth.isTeen()
+          ? 'Indique un plafond positif, par exemple 30.'
+          : 'Indiquez un plafond positif, par exemple 400.',
+      );
       return;
     }
     if (this.creatingCategory()) {
       if (!value.name.trim()) {
-        this.formError.set('Donnez un nom à la nouvelle catégorie.');
+        this.formError.set(
+          this.auth.isTeen()
+            ? 'Donne un nom à la nouvelle catégorie.'
+            : 'Donnez un nom à la nouvelle catégorie.',
+        );
         return;
       }
       await this.run(
@@ -132,6 +179,7 @@ export class BudgetsPage {
           kind: 'expense',
           color: value.color,
           monthlyBudget: budget,
+          ownerId: this.ownerId() ?? null,
         }),
       );
       return;
@@ -142,7 +190,9 @@ export class BudgetsPage {
         ? this.withoutBudget().find((r) => r.category.id === value.categoryId)?.category
         : editing;
     if (!category) {
-      this.formError.set('Choisissez une catégorie.');
+      this.formError.set(
+        this.auth.isTeen() ? 'Choisis une catégorie.' : 'Choisissez une catégorie.',
+      );
       return;
     }
     await this.run(this.withBudgetOf(category, budget));
@@ -157,6 +207,10 @@ export class BudgetsPage {
     ) {
       await this.run(this.withBudgetOf(category, null));
     }
+  }
+
+  protected reload(): void {
+    this.resource.reload();
   }
 
   private withBudgetOf(category: Category, monthlyBudget: number | null): Observable<Category> {
@@ -174,8 +228,7 @@ export class BudgetsPage {
     try {
       await firstValueFrom(request);
       this.close();
-      this.categories.reload();
-      this.dashboard.reload();
+      this.reload();
     } catch (e) {
       this.formError.set(apiErrorMessage(e));
     } finally {

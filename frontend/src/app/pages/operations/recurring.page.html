@@ -1,8 +1,17 @@
 <div class="page">
+  @if (teenId(); as id) {
+    <app-teen-tabs [teenId]="id" />
+  }
   <header class="page-header">
     <div>
-      <h1>Opérations</h1>
-      <p class="subtitle">Loyer, abonnements, salaires : enregistrés tout seuls à leur date</p>
+      <h1>{{ teenId() || auth.isTeen() ? 'Opérations récurrentes' : 'Opérations' }}</h1>
+      <p class="subtitle">
+        {{
+          teenId() || auth.isTeen()
+            ? 'Forfait, abonnements : enregistrés tout seuls à leur date'
+            : 'Loyer, abonnements, salaires : enregistrés tout seuls à leur date'
+        }}
+      </p>
     </div>
     <button
       type="button"
@@ -14,9 +23,11 @@
     </button>
   </header>
 
-  <div class="filters">
-    <app-operation-tabs />
-  </div>
+  @if (!teenId()) {
+    <div class="filters">
+      <app-operation-tabs [base]="auth.isTeen() ? '/mes-comptes' : '/operations'" />
+    </div>
+  }
 
   @if (current().length) {
     <div class="summary">
@@ -58,20 +69,29 @@
             </span>
           </div>
           <span class="amount" [class.amount-in]="r.amount > 0">{{ r.amount | euros: true }}</span>
-          <button
-            type="button"
-            class="btn btn-icon"
-            (click)="openEdit(r)"
-            [attr.aria-label]="'Modifier ' + r.label"
-          >
-            <app-icon name="edit" [size]="18" />
-          </button>
+          @if (r.editable) {
+            <button
+              type="button"
+              class="btn btn-icon"
+              (click)="openEdit(r)"
+              [attr.aria-label]="'Modifier ' + r.label"
+            >
+              <app-icon name="edit" [size]="18" />
+            </button>
+          }
         </li>
       } @empty {
         @if (recurring.value()) {
           <li class="empty">
-            Aucune opération récurrente. Ajoutez le loyer, les abonnements ou le salaire : ils
-            seront enregistrés tout seuls à chaque échéance.
+            @if (auth.isTeen()) {
+              Aucune opération récurrente. Ajoute ton forfait ou tes abonnements : ils seront
+              enregistrés tout seuls à chaque échéance.
+            } @else if (teenId()) {
+              Aucune opération récurrente sur ces comptes.
+            } @else {
+              Aucune opération récurrente. Ajoutez le loyer, les abonnements ou le salaire : ils
+              seront enregistrés tout seuls à chaque échéance.
+            }
           </li>
         } @else {
           <li class="empty">Chargement…</li>
@@ -94,14 +114,16 @@
               >
             </div>
             <span class="amount">{{ r.amount | euros: true }}</span>
-            <button
-              type="button"
-              class="btn btn-icon"
-              (click)="openEdit(r)"
-              [attr.aria-label]="'Modifier ' + r.label"
-            >
-              <app-icon name="edit" [size]="18" />
-            </button>
+            @if (r.editable) {
+              <button
+                type="button"
+                class="btn btn-icon"
+                (click)="openEdit(r)"
+                [attr.aria-label]="'Modifier ' + r.label"
+              >
+                <app-icon name="edit" [size]="18" />
+              </button>
+            }
           </li>
         }
       </ul>

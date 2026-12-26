@@ -9,9 +9,11 @@ use App\Dto\RenameRequest;
 use App\Dto\Text;
 use App\Entity\Account;
 use App\Entity\User;
+use App\Money\Reclassifier;
 use App\Money\TeenMoney;
 use App\Repository\AccountRepository;
 use App\Repository\OperationRepository;
+use App\Repository\SavingsProjectRepository;
 use App\Repository\UserRepository;
 use App\Security\PasswordPolicy;
 use App\Security\SecurityAudit;
@@ -50,7 +52,7 @@ final class MemberController extends AbstractController
     }
 
     #[Route('', name: 'api_members_create', methods: ['POST'])]
-    /** A teenager starts with a current account and a savings account of their own. */
+    /** A teenager starts with a current account, a savings account and categories of their own. */
     public function create(#[CurrentUser] User $me, #[MapRequestPayload] MemberRequest $payload, UserRepository $users, TeenMoney $teenMoney): JsonResponse
     {
         $this->passwordPolicy->check($payload->role, $payload->password);
@@ -62,7 +64,7 @@ final class MemberController extends AbstractController
         $member->setPassword($this->hasher->hashPassword($member, $payload->password));
         $this->em->persist($member);
         if ($member->isTeen()) {
-            $teenMoney->openAccounts($member);
+            $teenMoney->open($member);
         }
         $this->em->flush();
         $this->audit->memberCreated($me, $member);
@@ -96,10 +98,10 @@ final class MemberController extends AbstractController
     /**
      * Removes the member and their pocket money; the family always keeps the parent doing it. A
      * teenager's empty accounts go with them; the others, and their history, return to the
-     * household, named after them.
+     * household, named after them, without the projects still to carry out.
      */
     #[Route('/{id}', name: 'api_members_delete', requirements: ['id' => Requirement::DIGITS], methods: ['DELETE'])]
-    public function delete(User $member, #[CurrentUser] User $me, AccountRepository $accounts, OperationRepository $operations): Response
+    public function delete(User $member, #[CurrentUser] User $me, AccountRepository $accounts, OperationRepository $operations, SavingsProjectRepository $projects, Reclassifier $reclassifier): Response
     {
         $this->sameFamily($member, $me);
         if ($member === $me) {
@@ -111,6 +113,10 @@ final class MemberController extends AbstractController
             } else {
                 $account->setOwner(null);
                 $account->rename(mb_substr($account->getName().' ('.$member->getDisplayName().')', 0, Account::NAME_MAX_LENGTH));
+                $reclassifier->follow($account);
+                foreach ($projects->currentOf($account) as $project) {
+                    $this->em->remove($project);
+                }
             }
         }
         $this->audit->memberRemoved($me, $member);

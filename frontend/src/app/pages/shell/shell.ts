@@ -31,10 +31,12 @@ export class Shell {
   protected readonly nav = computed<NavItem[]>(() => {
     const user = this.auth.user();
     if (user?.role === 'teen') {
+      // Their own account (password) is in the top bar
       return [
         { path: '/mes-comptes', label: 'Mes comptes', short: 'Comptes', icon: 'wallet' },
+        { path: '/budgets', label: 'Mes budgets', short: 'Budgets', icon: 'target' },
+        { path: '/projets', label: 'Mes projets', short: 'Projets', icon: 'flag' },
         { path: '/demandes', label: 'Mes demandes', short: 'Demandes', icon: 'inbox' },
-        { path: '/mon-compte', label: 'Mon compte', icon: 'key' },
       ];
     }
     if (user?.role !== 'parent') {

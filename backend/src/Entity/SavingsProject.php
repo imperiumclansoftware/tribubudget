@@ -6,7 +6,7 @@ use App\Repository\SavingsProjectRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 /**
- * Something the family saves up for (holidays, a bike…) on a savings account. The projects of an
+ * Something the family, or a teenager, saves up for (holidays, a bike…) on a savings account. The projects of an
  * account are funded in the order of their priority (see SavingsAllocator).
  */
 #[ORM\Entity(repositoryClass: SavingsProjectRepository::class)]

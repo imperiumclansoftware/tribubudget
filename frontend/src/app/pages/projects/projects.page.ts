@@ -3,6 +3,7 @@ import {
   Component,
   computed,
   inject,
+  input,
   linkedSignal,
   signal,
 } from '@angular/core';
@@ -12,19 +13,23 @@ import { RouterLink } from '@angular/router';
 import { Observable, firstValueFrom } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { Projects, SavingsAccount, SavingsProject } from '../../core/api/models';
+import { AuthService } from '../../core/auth/auth.service';
 import { BudgetApi } from '../../core/budget-api';
 import { centsToInput, parseEuros } from '../../core/money';
 import { EurosPipe } from '../../shared/euros.pipe';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/modal';
+import { TeenTabs } from '../teen-accounts/teen-tabs';
 
 /**
  * Projects saved up for on the savings accounts. The money above an account's minimum goes to its
  * projects in the order of their priority: each one is filled up before the next gets anything.
+ * The household's for a parent, or a teenager's (/famille/ado/:teenId/projets); their own for a
+ * teenager.
  */
 @Component({
   selector: 'app-projects-page',
-  imports: [ReactiveFormsModule, RouterLink, Modal, Icon, EurosPipe],
+  imports: [ReactiveFormsModule, RouterLink, Modal, Icon, EurosPipe, TeenTabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './projects.page.html',
   styleUrl: './projects.page.scss',
@@ -33,13 +38,36 @@ export class ProjectsPage {
   private readonly api = inject(BudgetApi);
   private readonly fb = inject(NonNullableFormBuilder);
 
-  private readonly resource = rxResource({ stream: () => this.api.projects() });
+  protected readonly auth = inject(AuthService);
+
+  /** Route parameter on the parents' page of a teenager */
+  readonly teenId = input<string>();
+  /** The teenager the parent is looking at; undefined for the household, or for a teenager */
+  private readonly ownerId = computed(() => Number(this.teenId()) || undefined);
+  private readonly teen = rxResource({
+    params: () => this.ownerId(),
+    stream: ({ params }) => this.api.teen(params),
+  });
+  protected readonly title = computed(() => {
+    if (this.teenId()) {
+      return `Projets de ${this.teen.value()?.displayName ?? '…'}`;
+    }
+    return this.auth.isTeen() ? 'Mes projets' : 'Projets';
+  });
+
+  private readonly resource = rxResource({
+    params: () => ({ ownerId: this.ownerId() }),
+    stream: ({ params }) => this.api.projects(params.ownerId),
+  });
   /** Kept on screen while reloading after a change */
   protected readonly data = linkedSignal<Projects | undefined, Projects | undefined>({
     source: () => this.resource.value(),
     computation: (value, previous) => value ?? previous?.value,
   });
-  protected readonly categories = rxResource({ stream: () => this.api.categories() });
+  protected readonly categories = rxResource({
+    params: () => ({ ownerId: this.ownerId() }),
+    stream: ({ params }) => this.api.categories(params),
+  });
   protected readonly expenseCategories = computed(() =>
     (this.categories.value() ?? []).filter((c) => c.kind === 'expense'),
   );
@@ -81,7 +109,11 @@ export class ProjectsPage {
     const value = this.form.getRawValue();
     const target = parseEuros(value.target);
     if (this.form.invalid || target === null || target <= 0) {
-      this.error.set('Donnez un nom et un montant positif au projet.');
+      this.error.set(
+        this.auth.isTeen()
+          ? 'Donne un nom et un montant positif au projet.'
+          : 'Donnez un nom et un montant positif au projet.',
+      );
       return;
     }
     const project = this.editing()?.project ?? null;

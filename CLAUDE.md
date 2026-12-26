@@ -119,9 +119,14 @@ keeps Symfony's (`nelmio_security.yaml`). `TRUSTED_PROXIES` defaults to `private
 - **Household vs teen accounts**: a teen's accounts have `Account::owner` set and are kept **out** of the
   household budget (balance, month totals, budgets, projects): household queries filter on
   `owner IS NULL` (`AccountRepository`, `OperationRepository`). Keep doing so in new household queries.
+  A teen has their own categories and budgets (`Category::owner`), projects and recurring operations, on
+  their accounts only. The same endpoints serve both: `FamilyLookup::owner()` turns `?ownerId` into the teen a
+  parent looks at (null: the household) and always into the teen themselves when a teen asks. An operation's
+  category must belong to the holder of its account (`FamilyLookup::category(…, $owner)`); when an account
+  changes hands, call `Money\Reclassifier::follow()`.
 - **Transfers** are two linked operations (`Operation::$transfer`), edited or deleted as a whole, and are
-  excluded from income/expense totals and history. A transfer out of a household account may carry an
-  expense category (`Transfer::$category`, savings…): its outgoing operation then counts in that
+  excluded from income/expense totals and history. A transfer may carry an expense category of
+  the holder of the debited account (`Transfer::$category`, savings…): its outgoing operation then counts in that
   category's budget (`OperationRepository::spentByCategory()`) and in `MonthForecast`.
 - **Schedules**: allowances and recurring operations are caught up (including missed dates) by
   `Money\Schedules::catchUp()` whenever a member opens the app (called from the dashboard, operations,

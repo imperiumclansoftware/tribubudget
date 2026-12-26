@@ -56,13 +56,23 @@ final class FamilyLookup
         return true === $teen?->isTeen() ? $teen : throw new UnprocessableEntityHttpException('Cet adolescent n’existe pas.');
     }
 
-    public function category(?int $id, User $me): ?Category
+    /**
+     * Whose accounts, categories and projects $me is looking at: their own for a teenager, whatever
+     * they ask for; for a parent, the teenager they ask for, or the household (null).
+     */
+    public function owner(?int $ownerId, User $me): ?User
+    {
+        return $me->isParent() ? $this->teen($ownerId, $me) : $me;
+    }
+
+    /** A category of the household or, with $owner, of that teenager; always their own for a teenager */
+    public function category(?int $id, User $me, ?User $owner = null): ?Category
     {
         if (null === $id) {
             return null;
         }
 
-        return $this->categories->findOneBy(['id' => $id, 'family' => $me->getFamily()])
+        return $this->categories->findOneBy(['id' => $id, 'family' => $me->getFamily(), 'owner' => $me->isParent() ? $owner : $me])
             ?? throw new UnprocessableEntityHttpException('Cette catégorie n’existe pas.');
     }
 }

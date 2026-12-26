@@ -1,9 +1,11 @@
 <div class="page">
+  @if (teenId(); as id) {
+    <app-teen-tabs [teenId]="id" />
+  }
   @if (teen(); as t) {
     <header class="page-header">
       <div>
         @if (auth.isParent()) {
-          <a class="back" routerLink="/famille"><app-icon name="left" [size]="16" /> Famille</a>
           <h1>Comptes de {{ t.displayName }}</h1>
           <p class="subtitle">En dehors du budget du foyer</p>
         } @else {
@@ -129,9 +131,30 @@
 
       <section>
         <div class="list-header">
-          <h2 class="section-title">Opérations</h2>
+          @if (auth.isTeen()) {
+            <app-operation-tabs base="/mes-comptes" />
+          } @else {
+            <h2 class="section-title">Opérations</h2>
+          }
           <app-month-picker [(month)]="month" />
+          <label class="filter">
+            <span class="visually-hidden">Catégorie</span>
+            <select [ngModel]="categoryFilter()" (ngModelChange)="categoryFilter.set($event)">
+              <option [ngValue]="null">Toutes les catégories</option>
+              @for (c of categories.value(); track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+          </label>
         </div>
+        <p class="totals">
+          <span
+            >Revenus <strong class="amount amount-in">{{ totals().income | euros }}</strong></span
+          >
+          <span
+            >Dépenses <strong class="amount">{{ totals().expenses | euros }}</strong></span
+          >
+        </p>
         <div class="days" [class.loading]="loading()">
           @for (day of days(); track day.date) {
             <section>
@@ -149,9 +172,11 @@
                         <app-icon name="transfer" [size]="16" />
                       </span>
                     } @else {
-                      <span class="kind" [class.in]="o.amount > 0" aria-hidden="true">
-                        <app-icon [name]="o.amount > 0 ? 'plus' : 'cart'" [size]="16" />
-                      </span>
+                      <span
+                        class="dot"
+                        [style.background]="category(o.categoryId)?.color ?? 'var(--border-color)'"
+                        aria-hidden="true"
+                      ></span>
                     }
                     <div class="grow">
                       <strong class="ellipsis block">{{ o.label }}</strong>
@@ -159,6 +184,11 @@
                         @if (o.transfer; as tr) {
                           Virement {{ o.amount < 0 ? 'vers' : 'depuis' }}
                           {{ accountName(tr.counterpartAccountId) ?? 'les comptes des parents' }} ·
+                          @if (o.amount < 0 && category(o.categoryId); as c) {
+                            {{ c.name }} ·
+                          }
+                        } @else {
+                          {{ category(o.categoryId)?.name ?? 'Sans catégorie' }} ·
                         }
                         {{ accountName(o.accountId) }}
                         @if (o.createdBy && o.createdBy !== t.displayName) {
@@ -177,6 +207,12 @@
                         </span>
                       }
                     </div>
+                    @if (o.recurringId) {
+                      <span class="recurring" title="Opération récurrente">
+                        <app-icon name="repeat" [size]="16" />
+                        <span class="visually-hidden">Opération récurrente</span>
+                      </span>
+                    }
                     <span
                       class="amount"
                       [class.amount-in]="o.amount > 0 && !o.transfer"
@@ -252,14 +288,25 @@
       <span>Libellé</span>
       <input formControlName="label" placeholder="Cinéma, baby-sitting, courses…" />
     </label>
-    <label class="field">
-      <span>Compte</span>
-      <select formControlName="accountId">
-        @for (a of accounts(); track a.id) {
-          <option [ngValue]="a.id">{{ a.name }}</option>
-        }
-      </select>
-    </label>
+    <div class="form-row">
+      <label class="field">
+        <span>Compte</span>
+        <select formControlName="accountId">
+          @for (a of accounts(); track a.id) {
+            <option [ngValue]="a.id">{{ a.name }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        <span>Catégorie</span>
+        <select formControlName="categoryId">
+          <option [ngValue]="0">Sans catégorie</option>
+          @for (c of operationCategories(); track c.id) {
+            <option [ngValue]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
     @if (auth.isTeen() && !isEditing(editing()) && operationType() === 'expense') {
       <label class="check">
         <input type="checkbox" formControlName="askReimbursement" />
@@ -331,6 +378,17 @@
       <span>Libellé</span>
       <input formControlName="label" placeholder="Virement" />
     </label>
+    @if (transferFromTeen()) {
+      <label class="field">
+        <span>Compter dans le budget</span>
+        <select formControlName="categoryId">
+          <option [ngValue]="0">Aucun</option>
+          @for (c of expenseCategories(); track c.id) {
+            <option [ngValue]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      </label>
+    }
     @if (auth.isParent()) {
       <p class="muted">
         Un virement depuis le foyer n’est pas compté comme une dépense du budget. Pour l’argent de

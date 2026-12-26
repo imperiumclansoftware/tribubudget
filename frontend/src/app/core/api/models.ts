@@ -71,6 +71,8 @@ export interface Category {
   monthlyBudget: number | null;
   /** The category of the allowances and advances */
   pocketMoney: boolean;
+  /** Net spending of the month asked for; absent without a month */
+  spent?: number;
 }
 
 export interface Operation {
@@ -119,6 +121,8 @@ export interface RecurringOperation {
   active: boolean;
   /** Past its end date */
   finished: boolean;
+  /** Whether the viewer may change it: a teenager, only the ones they created */
+  editable: boolean;
 }
 
 export interface Allowance {

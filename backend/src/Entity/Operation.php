@@ -39,7 +39,7 @@ class Operation implements FamilyOwned
         private string $label,
         #[ORM\Column(type: Types::DATE_IMMUTABLE)]
         private \DateTimeImmutable $date,
-        /** Null once its author has left the family, and for the recorded recurring operations */
+        /** Null once its author has left the family, and for the household's recorded recurring operations */
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
         private ?User $createdBy,
@@ -118,6 +118,11 @@ class Operation implements FamilyOwned
     public function getTransfer(): ?Transfer
     {
         return $this->transfer;
+    }
+
+    public function classify(?Category $category): void
+    {
+        $this->category = $category;
     }
 
     public function edit(Account $account, ?Category $category, int $amount, string $label, \DateTimeImmutable $date): void

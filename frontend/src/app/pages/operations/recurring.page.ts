@@ -1,24 +1,27 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { rxResource, toSignal } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 import { apiErrorMessage } from '../../core/api/api-error';
 import { Category, CategoryKind, Frequency, RecurringOperation } from '../../core/api/models';
+import { AuthService } from '../../core/auth/auth.service';
 import { BudgetApi } from '../../core/budget-api';
 import { FREQUENCY_LABELS } from '../../core/labels';
 import { centsToInput, formatLongDay, parseEuros, todayIso } from '../../core/money';
 import { DayPipe, EurosPipe } from '../../shared/euros.pipe';
 import { Icon } from '../../shared/icon';
 import { Modal } from '../../shared/modal';
+import { TeenTabs } from '../teen-accounts/teen-tabs';
 import { OperationTabs } from './operation-tabs';
 
 /**
  * Income and expenses coming back at fixed dates (rent, subscriptions, salary): each date is
- * recorded as an operation by the API, the missed ones included.
+ * recorded as an operation by the API, the missed ones included. The household's for a parent, or
+ * a teenager's (/famille/ado/:teenId/recurrentes); their own for a teenager.
  */
 @Component({
   selector: 'app-recurring-page',
-  imports: [ReactiveFormsModule, Modal, Icon, EurosPipe, DayPipe, OperationTabs],
+  imports: [ReactiveFormsModule, Modal, Icon, EurosPipe, DayPipe, OperationTabs, TeenTabs],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './recurring.page.html',
   styleUrl: './operations.page.scss',
@@ -26,9 +29,28 @@ import { OperationTabs } from './operation-tabs';
 export class RecurringPage {
   private readonly api = inject(BudgetApi);
 
-  protected readonly recurring = rxResource({ stream: () => this.api.recurringOperations() });
-  protected readonly accounts = rxResource({ stream: () => this.api.accounts() });
-  protected readonly categories = rxResource({ stream: () => this.api.categories() });
+  protected readonly auth = inject(AuthService);
+
+  /** Route parameter on the parents' page of a teenager */
+  readonly teenId = input<string>();
+  /** The teenager whose accounts these are; 0 for the household */
+  private readonly ownerId = computed(() =>
+    Number(this.teenId() ?? (this.auth.isTeen() ? this.auth.user()?.id : 0)),
+  );
+
+  protected readonly recurring = rxResource({
+    params: () => ({ ownerId: this.ownerId() }),
+    stream: ({ params }) => this.api.recurringOperations(params.ownerId),
+  });
+  protected readonly accounts = rxResource({
+    params: () => ({ ownerId: this.ownerId() }),
+    stream: ({ params: { ownerId } }) =>
+      ownerId ? this.api.teen(ownerId).pipe(map((teen) => teen.accounts)) : this.api.accounts(),
+  });
+  protected readonly categories = rxResource({
+    params: () => ({ ownerId: this.ownerId() }),
+    stream: ({ params }) => this.api.categories(params),
+  });
   protected readonly loadError = computed(() =>
     this.recurring.error() ? apiErrorMessage(this.recurring.error()) : null,
   );
@@ -144,7 +166,9 @@ export class RecurringPage {
     const amount = parseEuros(value.amount);
     if (this.form.invalid || amount === null || amount <= 0 || (value.hasEnd && !value.endsOn)) {
       this.formError.set(
-        'Indiquez un montant positif, un libellé, la prochaine date et un compte.',
+        this.auth.isTeen()
+          ? 'Indique un montant positif, un libellé, la prochaine date et un compte.'
+          : 'Indiquez un montant positif, un libellé, la prochaine date et un compte.',
       );
       return;
     }
